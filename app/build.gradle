@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+android {
+    namespace 'com.velixio.zyvex'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.velixio.zyvex'
+        minSdk 28
+        targetSdk 35
+        versionCode 2
+        versionName '0.1.1'
+    }
+    def debugKey = System.getenv('ZYVEX_DEBUG_KEYSTORE')
+    if (debugKey) {
+        signingConfigs.debug.storeFile = file(debugKey)
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
