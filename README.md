@@ -14,6 +14,12 @@ On the phone, open **ZYVEX → Settings → Home Screen → Default Home app** a
 - To try a Samsung lock-screen widget, open **Good Lock → LockStar**, edit the lock screen, and choose a ZYVEX widget if it appears. Test Always On Display separately on the phone.
 - The launcher and text search work offline. The optional weather widget asks for coordinates and uses [Open-Meteo](https://open-meteo.com/en/docs). Calendar, contacts, and media information depend on Android permission or access settings.
 
+## Verify on a phone
+
+After selecting ZYVEX as the default Home app, open another app and press Android’s Home button. Confirm it returns to ZYVEX. Open the drawer, try finding and launching an installed app, then press Home again. Switch the default Home app back to One UI Home and repeat the Home-button check to verify the fallback.
+
+For Samsung widget testing, record the phone model, Android and One UI versions, and whether the widget appears in LockStar and Always On Display separately.
+
 ## Updates
 
 Open **Settings → Updates** to enable silent daily checks and downloads on unmetered networks. You can also check and download manually. Open this page and tap **Install downloaded update** when you want Android to start installation.
