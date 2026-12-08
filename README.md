@@ -4,19 +4,19 @@ ZYVEX is an Android Home app with a customizable dashboard, app drawer, native w
 
 ## Run it
 
-Open this folder in Android Studio with Android SDK 35 and Gradle 8.13. Use JDK 17 or 21 for Gradle. Select a phone or emulator and run the app module. To build from a terminal, use `./gradlew :app:assembleDebug` or `gradlew.bat :app:assembleDebug` on Windows.
+Open this folder in Android Studio with Android SDK 35 and Gradle 8.13. Use JDK 17 or 21 for Gradle. Select a phone or emulator and run the app module. To build from a terminal, use `./gradlew :app:assembleDebug` or `.\gradlew.bat :app:assembleDebug` in PowerShell on Windows.
 
-On the phone, open **ZYVEX  Settings  Home Screen  Default Home app** and select ZYVEX. Select One UI Home from Android's default-app settings to switch back.
+On the phone, open **ZYVEX → Settings → Home Screen → Default Home app** and select ZYVEX. Select One UI Home from Android's default-app settings to switch back.
 
 - Press and hold a drawer app to pin it, set a favorite, hide it, customize its icon, or view Android app info.
 - Press and hold a home icon and select it to enter selection mode. Tap additional icons to select them, then drag a selected icon or open **Arrange**.
-- Use **Edit layout  Add widget** to add an Android widget. Use the widget's **Edit** label to move, resize, or configure it.
-- To try a Samsung lock-screen widget, open **Good Lock  LockStar**, edit the lock screen, and choose a ZYVEX widget if it appears. Test Always On Display separately on the phone.
+- Use **Edit layout → Add widget** to add an Android widget. Use the widget's **Edit** label to move, resize, or configure it.
+- To try a Samsung lock-screen widget, open **Good Lock → LockStar**, edit the lock screen, and choose a ZYVEX widget if it appears. Test Always On Display separately on the phone.
 - The launcher and text search work offline. The optional weather widget asks for coordinates and uses [Open-Meteo](https://open-meteo.com/en/docs). Calendar, contacts, and media information depend on Android permission or access settings.
 
 ## Updates
 
-Open **Settings  Updates** to enable silent daily checks and downloads on unmetered networks. You can also check and download manually. Open this page and tap **Install downloaded update** when you want Android to start installation.
+Open **Settings → Updates** to enable silent daily checks and downloads on unmetered networks. You can also check and download manually. Open this page and tap **Install downloaded update** when you want Android to start installation.
 
 The source repository is private. To connect from the phone, create a fine-grained GitHub personal access token limited to `unidentified24/Zyvex-Launcher` with read-only **Contents** permission. Enter it in **Connect private GitHub repository**. ZYVEX encrypts it with Android Keystore. Release tokens and signing keys belong outside Git.
 
