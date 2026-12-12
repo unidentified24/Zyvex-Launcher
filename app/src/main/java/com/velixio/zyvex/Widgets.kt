@@ -114,7 +114,7 @@ internal object WidgetViews {
         return RemoteViews(context.packageName, R.layout.widget).apply {
             setTextViewText(R.id.widget_label, kind.label.uppercase(Locale.getDefault()))
             setTextColor(R.id.widget_label, p.accent)
-            setInt(R.id.widget_panel, "setBackgroundColor", p.panel)
+            setInt(R.id.widget_bg, "setColorFilter", p.panel)
             setTextColor(R.id.widget_value, p.ink)
             setTextColor(R.id.widget_clock, p.ink)
             setTextColor(R.id.widget_detail, p.soft)
@@ -200,8 +200,8 @@ internal object WidgetViews {
             in 95..99 -> "Thunderstorms"
             else -> "Current conditions"
         }
-        val detail = if (now - forecast.optLong("seen") > 3_600_000) "Last update � Open-Meteo" else "$conditions � Open-Meteo"
-        return "${temp.roundToInt()}�C" to detail
+        val detail = if (now - forecast.optLong("seen") > 3_600_000) "Last update \u00b7 Open-Meteo" else "$conditions \u00b7 Open-Meteo"
+        return "${temp.roundToInt()}\u00b0C" to detail
     }
 }
 
@@ -238,7 +238,7 @@ class WidgetConfiguration : Activity() {
         val config = WidgetViews.options(this, id, kind)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(42), dp(24), dp(28))
+            setPadding(dp(24), dp(20), dp(24), dp(28))
         }
         fun label(value: String, size: Float = 15f) = TextView(this).apply {
             text = value
@@ -308,7 +308,18 @@ class WidgetConfiguration : Activity() {
                 finish()
             }
         })
-        val scroll = android.widget.ScrollView(this).apply { fitsSystemWindows = true; addView(content) }
+        val scroll = android.widget.ScrollView(this).apply {
+            clipToPadding = false
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
+                        android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    android.view.WindowInsets.CONSUMED
+                }
+            } else fitsSystemWindows = true
+            addView(content)
+        }
         setContentView(scroll)
     }
 }

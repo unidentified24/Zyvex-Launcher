@@ -14,6 +14,11 @@ import java.text.Collator
 internal fun JSONArray.strings() = (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
 internal fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()
 
+/** A readable name for an app that is not in the current list (for example while it updates). */
+internal fun fallbackTitle(key: String): String =
+    key.substringAfter(':').substringBefore('/').substringAfterLast('.')
+        .replaceFirstChar { it.uppercase() }.ifBlank { "App" }
+
 internal class LauncherData(context: Context) {
     private val prefs = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     var state = runCatching { JSONObject(prefs.getString("state", "{}")!!) }.getOrDefault(JSONObject())
@@ -91,8 +96,7 @@ internal class AppCatalog(private val context: Context) {
             val serial = users.getSerialNumberForUser(profile)
             runCatching { launcher.getActivityList(null, profile) }.getOrDefault(emptyList()).map { info ->
                 val app = info.applicationInfo
-                val installed = runCatching { launcher.getApplicationInfo(app.packageName, 0, profile)
-                    .let { context.packageManager.getPackageInfo(it.packageName, 0).firstInstallTime } }.getOrDefault(0)
+                val installed = runCatching { info.firstInstallTime }.getOrDefault(0L)
                 val category = android.content.pm.ApplicationInfo.getCategoryTitle(context, app.category)?.toString() ?: "Other"
                 Launchable("${serial}:${info.componentName.flattenToString()}", info.label.toString(),
                     info.componentName, profile, category, installed) { info.getBadgedIcon(0) }

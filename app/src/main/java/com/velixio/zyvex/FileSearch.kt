@@ -60,7 +60,7 @@ internal class FileSearch(private val activity: HomeActivity) {
                 storage.edit().putString("index", entries.toString()).apply()
                 if (activity.screen == "settings" && activity.section == "Search") activity.showSettings("Search")
                 activity.drawerRefresh?.invoke()
-                activity.toast("Indexed ${result.size} files")
+                activity.toast("Indexed ${result.size} files" + if (result.size >= 5000) " (limit reached)" else "")
             }
         }
     }

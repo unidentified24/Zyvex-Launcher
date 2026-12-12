@@ -12,7 +12,7 @@ internal fun HomeActivity.updateCredentialDialog(saved: () -> Unit) {
         hint = "GitHub access token"
     }
     val content = vertical().apply { setPadding(dp(22), dp(7), dp(22), dp(3)); addView(field) }
-    val dialog = AlertDialog.Builder(this).setTitle("Connect GitHub")
+    val dialog = AlertDialog.Builder(this, dialogTheme()).setTitle("Connect GitHub")
         .setMessage("Create a fine-grained personal access token for unidentified24/Zyvex-Launcher with read-only Contents permission. ZYVEX stores it encrypted on this phone.")
         .setView(content).setNegativeButton("Cancel", null).setPositiveButton("Connect", null).show()
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {

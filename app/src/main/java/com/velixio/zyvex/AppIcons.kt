@@ -10,6 +10,7 @@ import java.io.File
 import java.util.UUID
 
 internal const val ICON_DOCUMENT = 67
+private val iconFileName = Regex("[a-f0-9-]{36}\\.png")
 internal data class IconPack(val packageName: String, val title: String)
 
 internal class AppIcons(private val activity: HomeActivity) {
@@ -26,9 +27,34 @@ internal class AppIcons(private val activity: HomeActivity) {
         }.distinctBy { it.packageName }.sortedBy { it.title.lowercase() }
     }
 
+    private val cache = HashMap<String, Drawable.ConstantState>()
+
+    private val system = java.util.concurrent.ConcurrentHashMap<String, Drawable.ConstantState>()
+
+    fun clear() { cache.clear(); system.clear() }
+
+    /** Loads a system icon ahead of time, off the main thread, so tiles draw instantly. */
+    fun warm(app: Launchable) {
+        if (system.containsKey(app.key)) return
+        runCatching { app.icon().constantState?.let { system[app.key] = it } }
+    }
+
+    private fun systemIcon(app: Launchable): Drawable =
+        system[app.key]?.newDrawable()?.mutate()
+            ?: app.icon().also { drawable -> drawable.constantState?.let { system[app.key] = it } }
+
     fun drawable(app: Launchable): Drawable {
+        val custom = activity.data.state.optJSONObject("customIcons")?.optString(app.key).orEmpty()
+        val key = app.key + "|" + activity.data.state.optString("iconPack") + "|" + custom
+        cache[key]?.let { return it.newDrawable().mutate() }
+        val loaded = load(app)
+        loaded.constantState?.let { cache[key] = it }
+        return loaded
+    }
+
+    private fun load(app: Launchable): Drawable {
         val icon = activity.data.state.optJSONObject("customIcons")?.optString(app.key).orEmpty()
-        if (icon.matches(Regex("[a-f0-9-]{36}\\.png"))) {
+        if (icon.matches(iconFileName)) {
             val file = File(File(activity.filesDir, "icons"), icon)
             runCatching { Drawable.createFromPath(file.path) }.getOrNull()?.let { return it }
         }
@@ -43,7 +69,7 @@ internal class AppIcons(private val activity: HomeActivity) {
                 if (id == 0) null else res.getDrawable(id, null)
             }.getOrNull()?.let { return it }
         }
-        return app.icon()
+        return systemIcon(app)
     }
 
     private fun loadPack(pack: String) {

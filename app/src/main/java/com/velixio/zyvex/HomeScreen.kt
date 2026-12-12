@@ -1,7 +1,9 @@
 package com.velixio.zyvex
 
 import android.content.ClipData
+import android.content.Intent
 import android.graphics.Typeface
+import android.provider.AlarmClock
 import android.text.TextUtils
 import android.view.DragEvent
 import android.view.Gravity
@@ -12,13 +14,14 @@ import android.widget.LinearLayout
 import android.widget.TextClock
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.UUID
 
 internal fun HomeActivity.showHome() {
     getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(window.decorView.windowToken, 0)
     page = page.coerceIn(0, data.pageCount() - 1)
     frame("home")
-    val header = horizontal().apply { setPadding(dp(22), dp(12), dp(22), dp(14)) }
+    val header = horizontal().apply { setPadding(dp(22), dp(12), dp(22), dp(10)) }
     header.addView(ImageView(this).apply {
         setImageResource(R.drawable.mark)
         background = surface(palette.raised, dp(10))
@@ -32,18 +35,12 @@ internal fun HomeActivity.showHome() {
     root.addView(header)
 
     val body = scrollBody()
-    if (data.state.optBoolean("dashboard", true)) body.addView(clockCard(),
-        LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-    if (data.state.optBoolean("homeSearch")) {
-        body.addView(action("Search apps and more") { showDrawer(true) },
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-    }
+    fun gap(bottom: Int) = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(bottom) }
+    if (data.state.optBoolean("dashboard", true)) body.addView(clockCard(), gap(12))
+    if (data.state.optBoolean("homeSearch", true)) body.addView(searchPill(), gap(12))
+    if (!data.state.optBoolean("tipSeen")) body.addView(tipCard(), gap(12))
     widgets.draw(body, page)
-    val controls = horizontal()
-    controls.addView(text(if (selected.isEmpty()) "HOME / %02d".format(page + 1) else "${selected.size} SELECTED",
-        11f, palette.soft, true), LinearLayout.LayoutParams(0, -2, 1f))
-    controls.addView(action(if (selected.isEmpty()) "Edit layout" else "Arrange", compact = true) { layoutMenu() })
-    body.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+    body.addView(controlsRow(), gap(8))
 
     val entries = data.page(page)
     val columns = data.columns(page)
@@ -58,7 +55,7 @@ internal fun HomeActivity.showHome() {
         if (alignment == "End") repeat(blanks) { spacer() }
         keys.forEach { key ->
             val tile = if (key.startsWith("folder:")) folderTile(key) else app(key)?.let { appTile(it, home = true, columns = columns, spacing = horizontalSpace) }
-                ?: action("Unavailable", compact = true) { appActions(key) }
+                ?: action(fallbackTitle(key), compact = true) { appActions(key) }.apply { alpha = .5f }
             tile.attachReorder(key, false)
             row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(horizontalSpace) })
         }
@@ -68,7 +65,7 @@ internal fun HomeActivity.showHome() {
         }
         body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(verticalSpace) })
     }
-    if (entries.isEmpty()) body.addView(action("Add apps from drawer") { showDrawer() })
+    if (entries.isEmpty()) body.addView(emptyPage(), gap(8))
     body.setOnLongClickListener { gesture("Long press", "Edit layout"); true }
     root.addView(dock())
 }
@@ -77,6 +74,12 @@ private fun HomeActivity.clockCard(): View {
     val card = vertical().apply {
         setPadding(dp(19), dp(16), dp(19), dp(14))
         background = surface(palette.panel, dp(palette.radius), palette.border)
+        isClickable = true
+        contentDescription = "Open clock"
+        setOnClickListener {
+            runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }.onFailure { toast("No clock app available") }
+        }
+        pressFeedback()
     }
     val header = horizontal()
     header.addView(TextClock(this).apply {
@@ -86,8 +89,25 @@ private fun HomeActivity.clockCard(): View {
         setTextColor(palette.accent)
         typeface = Typeface.MONOSPACE
     }, LinearLayout.LayoutParams(0, -2, 1f))
-    header.addView(text(WidgetViews.battery(this).first, 12f, palette.soft, true))
+    val battery = text(WidgetViews.battery(this).first, 12f, palette.accent3, true)
+    header.addView(battery)
+    val tick = object : Runnable {
+        override fun run() {
+            if (!battery.isAttachedToWindow) return
+            battery.text = WidgetViews.battery(this@clockCard).first
+            battery.postDelayed(this, 60_000)
+        }
+    }
+    battery.postDelayed(tick, 60_000)
     card.addView(header)
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    val greeting = when {
+        hour < 5 -> "Good night"
+        hour < 12 -> "Good morning"
+        hour < 18 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    card.addView(text(greeting, 13f, palette.accent2).apply { setPadding(0, dp(8), 0, 0) })
     val centerpiece = horizontal()
     centerpiece.addView(TextClock(this).apply {
         format12Hour = "h:mm"
@@ -99,26 +119,102 @@ private fun HomeActivity.clockCard(): View {
         setTextColor(palette.ink)
         setAutoSizeTextTypeUniformWithConfiguration(32, 68, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
     }, LinearLayout.LayoutParams(0, dp(104), 1f))
-    centerpiece.addView(SignalMark(this, palette.accent), LinearLayout.LayoutParams(dp(96), dp(93)))
+    centerpiece.addView(SignalMark(this, palette.accent, palette.accent2), LinearLayout.LayoutParams(dp(96), dp(93)))
     card.addView(centerpiece)
     return card
 }
 
-private fun HomeActivity.dock(): View {
-    val cover = vertical().apply { setPadding(dp(22), dp(4), dp(22), dp(11)) }
-    val pages = horizontal()
-    val prev = if (data.pageCount() > 1) "<" else "+"
-    pages.addView(action(prev, compact = true) { if (data.pageCount() > 1) goToPage(page - 1) else addPage() }.apply {
-        contentDescription = if (data.pageCount() > 1) "Previous page" else "Add home page"
+private fun HomeActivity.searchPill(): View = text("Search apps, files and contacts", 14f, palette.soft).apply {
+    gravity = Gravity.CENTER_VERTICAL
+    minHeight = dp(48)
+    setPadding(dp(18), 0, dp(18), 0)
+    background = surface(palette.panel, dp(palette.radius), palette.border)
+    isFocusable = true
+    contentDescription = "Search"
+    setOnClickListener { showDrawer(true) }
+    pressFeedback()
+}
+
+private fun HomeActivity.tipCard(): View {
+    val card = vertical().apply {
+        setPadding(dp(16), dp(14), dp(16), dp(12))
+        background = surface(palette.panel, dp(palette.radius), palette.border)
+    }
+    card.addView(text("Getting around", 14f, palette.accent2))
+    card.addView(text("Swipe up for all apps and sideways for pages. Press and hold an icon for options.", 12f, palette.soft).apply {
+        setLineSpacing(dp(3).toFloat(), 1f)
+        setPadding(0, dp(6), 0, dp(10))
     })
-    pages.addView(text("${page + 1} / ${data.pageCount()}", 11f, palette.soft, true).apply {
+    card.addView(action("Got it", compact = true, filled = true) {
+        data.change(false) { put("tipSeen", true) }
+        showHome()
+    })
+    return card
+}
+
+private fun HomeActivity.emptyPage(): View {
+    val card = vertical().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(16), dp(22), dp(16), dp(18))
+        background = surface(palette.panel, dp(palette.radius), palette.border)
+    }
+    card.addView(text("This page is empty", 15f))
+    card.addView(text("Add apps from the drawer, or press and hold one there and choose Add to home.", 12f, palette.soft).apply {
         gravity = Gravity.CENTER
-        setOnClickListener { choose("Home pages", (1..data.pageCount()).map { "Page $it" }) { goToPage(it) } }
-    }, LinearLayout.LayoutParams(0, -2, 1f))
-    pages.addView(action(">", compact = true) { if (page + 1 == data.pageCount()) layoutMenu() else goToPage(page + 1) }.apply {
-        contentDescription = if (page + 1 == data.pageCount()) "Page actions" else "Next page"
+        setLineSpacing(dp(3).toFloat(), 1f)
+        setPadding(0, dp(6), 0, dp(12))
     })
-    cover.addView(pages, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+    card.addView(action("Add apps", compact = true, filled = true) { showDrawer() })
+    return card
+}
+
+private fun HomeActivity.controlsRow(): View {
+    val row = horizontal()
+    if (selected.isEmpty()) {
+        row.addView(text("PAGE %02d".format(page + 1), 11f, palette.soft, true), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(action("Edit layout", compact = true) { layoutMenu() })
+    } else {
+        row.addView(text("${selected.size} SELECTED", 11f, palette.accent, true), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(action("Clear", compact = true) { selected.clear(); showHome() },
+            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        row.addView(action("Arrange", compact = true, filled = true) { layoutMenu() })
+    }
+    return row
+}
+
+private fun HomeActivity.pageDots(): View {
+    val count = data.pageCount()
+    val row = horizontal().apply { gravity = Gravity.CENTER }
+    for (i in 0 until count) {
+        val active = i == page
+        val slot = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(28)
+            setPadding(dp(5), 0, dp(5), 0)
+            contentDescription = "Page ${i + 1} of $count"
+            isFocusable = true
+            setOnClickListener { if (!active) goToPage(i) }
+        }
+        slot.addView(View(this).apply {
+            background = surface(if (active) palette.accent4 else palette.soft, dp(3))
+            alpha = if (active) 1f else .45f
+        }, LinearLayout.LayoutParams(dp(if (active) 18 else 6), dp(6)))
+        row.addView(slot)
+    }
+    if (count < 32) row.addView(text("+", 16f, palette.soft).apply {
+        gravity = Gravity.CENTER
+        minWidth = dp(32)
+        minimumHeight = dp(28)
+        contentDescription = "Add home page"
+        isFocusable = true
+        setOnClickListener { addPage() }
+    })
+    return row
+}
+
+private fun HomeActivity.dock(): View {
+    val cover = vertical().apply { setPadding(dp(22), dp(2), dp(22), dp(11)) }
+    cover.addView(pageDots(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
     val dock = horizontal().apply {
         setPadding(dp(7), dp(5), dp(7), dp(5))
         if (data.state.optBoolean("dockBackground", true)) background = surface(palette.panel, dp(palette.radius), palette.border)
@@ -127,9 +223,9 @@ private fun HomeActivity.dock(): View {
     for (item in data.state.strings("dock").mapNotNull(::app).take(dockCount)) {
         dock.addView(appTile(item, dock = true, columns = dockCount + 2).apply { attachReorder(item.key, true) }, LinearLayout.LayoutParams(0, -2, 1f))
     }
-    if (data.state.optBoolean("dockSearch", true)) dock.addView(action("?", compact = true) { showDrawer(true) }.apply {
+    if (data.state.optBoolean("dockSearch", false)) dock.addView(action("Search", compact = true) { showDrawer(true) }.apply {
         contentDescription = "Search"
-    }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(3) })
+    }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(3) })
     if (data.state.optBoolean("dockDrawer", true)) dock.addView(action("Apps", compact = true, filled = true) { showDrawer() },
         LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5) })
     cover.addView(dock)
@@ -162,6 +258,7 @@ internal fun HomeActivity.appTile(item: Launchable, home: Boolean = false, dock:
         })
     }
     tile.contentDescription = item.title
+    if (!isLive(item.key)) tile.alpha = .5f
     tile.isFocusable = true
     tile.setOnClickListener {
         if (home && selected.isNotEmpty()) toggleSelection(item.key) else openApp(item)
@@ -171,6 +268,7 @@ internal fun HomeActivity.appTile(item: Launchable, home: Boolean = false, dock:
         true
     }
     if (dock) tile.setOnContextClickListener { appActions(item.key, true); true }
+    tile.pressFeedback()
     return tile
 }
 
@@ -179,8 +277,6 @@ private data class TileDrag(val key: String, val dock: Boolean)
 private fun View.drag(key: String, dock: Boolean) {
     startDragAndDrop(ClipData.newPlainText("Tile", key), View.DragShadowBuilder(this), TileDrag(key, dock), 0)
 }
-
-
 
 private fun View.attachReorder(key: String, dock: Boolean) {
     val launcher = context as HomeActivity
@@ -206,12 +302,20 @@ private fun View.attachReorder(key: String, dock: Boolean) {
     }
 }
 
-private fun HomeActivity.folderTile(key: String): View = action("?\n" + (folder(key)?.optString("name") ?: "Folder"), compact = true) {
-    if (selected.isNotEmpty()) toggleSelection(key) else openFolder(key)
-}.apply {
-    setOnLongClickListener {
-        if (selected.isNotEmpty()) drag(key, false) else appActions(key)
-        true
+private fun HomeActivity.folderTile(key: String): View {
+    val name = folder(key)?.optString("name") ?: "Folder"
+    val count = folder(key)?.strings("apps")?.size ?: 0
+    return action("$name\n$count apps", compact = true) {
+        if (selected.isNotEmpty()) toggleSelection(key) else openFolder(key)
+    }.apply {
+        if (key in selected) {
+            background = surface(palette.accent, dp(15))
+            setTextColor(palette.bg)
+        }
+        setOnLongClickListener {
+            if (selected.isNotEmpty()) drag(key, false) else appActions(key)
+            true
+        }
     }
 }
 
@@ -260,6 +364,20 @@ internal fun HomeActivity.appActions(key: String, dock: Boolean = false) {
                 }
             }
         }
+        actions["Ungroup folder"] = {
+            val existing = data.page(page)
+            val at = existing.indexOf(key)
+            if (at >= 0) {
+                val contents = group.strings("apps").filter { app(it) != null && it !in existing }
+                val next = existing.toMutableList().apply { removeAt(at); addAll(at, contents) }
+                data.change {
+                    optJSONObject("folders")?.remove(key)
+                    put("pages", (optJSONArray("pages") ?: JSONArray()).put(page, JSONArray(next)))
+                }
+            }
+            selected.remove(key)
+            showHome()
+        }
         actions["Add app to folder"] = {
             val available = apps.filter { it.key !in group.strings("apps") }
             if (available.isEmpty()) toast("All available apps are already in this folder")
@@ -283,7 +401,7 @@ internal fun HomeActivity.appActions(key: String, dock: Boolean = false) {
         val shortcuts = catalog.shortcuts(item)
         shortcuts.forEach { shortcut ->
             val label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id).toString()
-            actions["Open � $label"] = {
+            actions["Open \u00b7 $label"] = {
                 runCatching { catalog.openShortcut(item, shortcut) }.onFailure { toast("This shortcut is unavailable") }
             }
         }
@@ -392,5 +510,3 @@ internal fun HomeActivity.layoutMenu() {
     actions["Grid settings"] = { showSettings("Grid & Layout") }
     choose("Edit layout", actions.keys.toList()) { actions.values.elementAt(it).invoke() }
 }
-
-

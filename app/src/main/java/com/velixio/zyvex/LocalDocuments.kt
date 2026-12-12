@@ -109,7 +109,7 @@ private fun HomeActivity.importBackup(uri: Uri) {
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
             if (backup == null) { toast("This is not a valid ZYVEX backup"); return@runOnUiThread }
-            AlertDialog.Builder(this).setTitle("Restore ZYVEX settings?")
+            AlertDialog.Builder(this, dialogTheme()).setTitle("Restore ZYVEX settings?")
                 .setMessage("The imported layout and preferences will replace the current ones.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Restore") { _, _ ->
@@ -180,7 +180,7 @@ private fun HomeActivity.inspectApk(uri: Uri) {
             if (isDestroyed || isFinishing) return@runOnUiThread
             if (inspected == null) { toast("This file could not be read as an Android APK"); return@runOnUiThread }
             val (apk, label, description) = inspected
-            AlertDialog.Builder(this).setTitle(label).setMessage(description)
+            AlertDialog.Builder(this, dialogTheme()).setTitle(label).setMessage(description)
                 .setNegativeButton("Cancel") { _, _ -> apk.delete() }
                 .setPositiveButton("Open Android installer") { _, _ -> installApk(apk) }.show()
         }
@@ -190,7 +190,7 @@ private fun HomeActivity.inspectApk(uri: Uri) {
 internal fun HomeActivity.installApk(apk: File) {
     pendingInstall = apk.name
     if (!packageManager.canRequestPackageInstalls()) {
-        AlertDialog.Builder(this).setTitle("Allow APK installation")
+        AlertDialog.Builder(this, dialogTheme()).setTitle("Allow APK installation")
             .setMessage("Android requires your permission to open the installer from ZYVEX. Return here after enabling it.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Android settings") { _, _ ->

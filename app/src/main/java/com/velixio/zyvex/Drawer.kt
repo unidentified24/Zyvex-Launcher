@@ -41,7 +41,7 @@ internal fun HomeActivity.showDrawer(focus: Boolean = false) {
     }
     header.addView(search, LinearLayout.LayoutParams(-1, dp(52)))
     val controls = horizontal()
-    val count = text("", 11f, palette.soft, true)
+    val count = text("", 11f, palette.accent3, true)
     controls.addView(count, LinearLayout.LayoutParams(0, -2, 1f))
     controls.addView(action(drawerFilter, compact = true) {
         val filters = listOf("All", "Favorites", "Recently installed", "Hidden") + apps.map { it.category }.distinct().sorted()
@@ -53,6 +53,11 @@ internal fun HomeActivity.showDrawer(focus: Boolean = false) {
     root.addView(header)
     val columns = if (list) 1 else data.state.optInt("drawerColumns", 4).coerceIn(3, 8)
     val adapter = DrawerAdapter(this, list, columns)
+    search.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+    search.setOnEditorActionListener { _, _, _ ->
+        adapter.items.firstOrNull()?.let { openApp(it) }
+        true
+    }
     val grid = GridView(this).apply {
         numColumns = columns
         horizontalSpacing = dp(5)
@@ -79,34 +84,35 @@ internal fun HomeActivity.showDrawer(focus: Boolean = false) {
         }
         adapter.items = if (drawerFilter == "Recently installed") filtered.filter { it.installed > 0 }.sortedByDescending { it.installed }.take(20) else filtered
         adapter.notifyDataSetChanged()
-        count.text = "${adapter.items.size} APPS"
+        count.text = if (adapter.items.isEmpty()) "NO APPS FOUND" else "${adapter.items.size} APPS"
         related.removeAllViews()
         if (query.isEmpty()) return
         val matches = mutableListOf<Pair<String, () -> Unit>>()
         searchSettings.filterKeys { it.contains(query, true) }.forEach { (key, target) -> matches.add(key to { system(target) }) }
         WidgetKind.entries.filter { it.label.contains(query, true) }.forEach { kind ->
-            matches.add("Widget � ${kind.label}" to { configureWidget(kind) })
+            matches.add("Widget \u00b7 ${kind.label}" to { configureWidget(kind) })
         }
         data.state.optJSONObject("folders")?.keys()?.forEach { key ->
             val name = folder(key)?.optString("name").orEmpty()
-            if (name.contains(query, true)) matches.add("Folder � $name" to { openFolder(key) })
+            if (name.contains(query, true)) matches.add("Folder \u00b7 $name" to { openFolder(key) })
         }
         if (query.length >= 2 && checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-            contacts(query).forEach { (name, uri) -> matches.add("Contact � $name" to {
+            contacts(query).forEach { (name, uri) -> matches.add("Contact \u00b7 $name" to {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { toast("No contacts app available") }
             }) }
         }
         fileSearch.matches(query).forEach { match ->
-            matches.add("File � ${match.title}" to { fileSearch.open(match) })
+            matches.add("File \u00b7 ${match.title}" to { fileSearch.open(match) })
         }
         matches.take(4).forEach { (title, command) ->
             related.addView(action(title, compact = true, click = command), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
     }
 
+    val pendingRender = Runnable { render() }
     search.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { drawerQuery = s.toString(); render() }
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { drawerQuery = s.toString(); search.removeCallbacks(pendingRender); search.postDelayed(pendingRender, 120) }
         override fun afterTextChanged(s: Editable?) {}
     })
     drawerRefresh = ::render

@@ -17,7 +17,9 @@ internal class NativeWidgetHost(private val activity: HomeActivity, saved: Bundl
     private var pendingPage = saved?.getInt("widgetPage", 0) ?: 0
 
     fun save(out: Bundle) { out.putInt("widgetId", pendingId); out.putInt("widgetPage", pendingPage) }
-    fun start() = host.startListening()
+    private val views = HashMap<Int, android.appwidget.AppWidgetHostView>()
+
+    fun start() { views.clear(); host.startListening() }
     fun stop() = host.stopListening()
     private fun records() = activity.data.state.optJSONArray("widgets") ?: JSONArray()
 
@@ -84,14 +86,17 @@ internal class NativeWidgetHost(private val activity: HomeActivity, saved: Bundl
             val record = records.optJSONObject(index) ?: continue
             if (record.optInt("page") != page) continue
             val id = record.optInt("id", -1)
-            val info = manager.getAppWidgetInfo(id) ?: continue
+            val info = manager.getAppWidgetInfo(id)
+            if (info == null) { drawMissing(parent, index, record); continue }
             val title = info.loadLabel(activity.packageManager)
             val shell = activity.vertical().apply {
                 background = surface(activity.palette.panel, activity.dp(activity.palette.radius), activity.palette.border)
                 clipToOutline = true
             }
-            shell.addView(activity.action("$title  �  Edit", compact = true) { edit(index, record, info) })
-            val view = host.createView(activity, id, info)
+            shell.addView(activity.action("$title  \u00b7  Edit", compact = true) { edit(index, record, info) })
+            // Reuse the widget view between redraws; creating one is slow and makes Home stutter.
+            val view = views.getOrPut(id) { host.createView(activity, id, info) }
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
             val height = record.optInt("height", 100).coerceIn(60, 520)
             shell.addView(view, LinearLayout.LayoutParams(-1, activity.dp(height)))
             val fraction = record.optInt("width", 100).coerceIn(50, 100)
@@ -103,6 +108,25 @@ internal class NativeWidgetHost(private val activity: HomeActivity, saved: Bundl
                 view.updateAppWidgetSize(null, actual, height, actual, height)
             }
         }
+    }
+
+    private fun drawMissing(parent: LinearLayout, index: Int, record: JSONObject) {
+        val shell = activity.vertical().apply {
+            setPadding(activity.dp(14), activity.dp(12), activity.dp(14), activity.dp(12))
+            background = surface(activity.palette.panel, activity.dp(activity.palette.radius), activity.palette.border)
+        }
+        shell.addView(activity.text("Widget unavailable", 14f))
+        shell.addView(activity.text("Its app may have been removed or is updating.", 12f, activity.palette.soft)
+            .apply { setPadding(0, activity.dp(4), 0, activity.dp(8)) })
+        shell.addView(activity.action("Remove widget", compact = true) {
+            val all = records()
+            all.remove(index)
+            activity.data.change(false) { put("widgets", all) }
+            val id = record.optInt("id", -1)
+            if (id >= 0) host.deleteAppWidgetId(id)
+            activity.showHome()
+        })
+        parent.addView(shell, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = activity.dp(10) })
     }
 
     private fun edit(index: Int, record: JSONObject, info: AppWidgetProviderInfo) {
@@ -125,6 +149,7 @@ internal class NativeWidgetHost(private val activity: HomeActivity, saved: Bundl
                     val records = records(); records.remove(index)
                     activity.data.change(false) { put("widgets", records) }
                     host.deleteAppWidgetId(id)
+                    views.remove(id)
                     activity.showHome()
                 }
             }

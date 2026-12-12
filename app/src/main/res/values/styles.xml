@@ -7,4 +7,12 @@
         <item name="android:colorAccent">#EAF97A</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+    <style name="ZyDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#EAF97A</item>
+        <item name="android:colorBackgroundFloating">#1B1E20</item>
+    </style>
+    <style name="ZyDialogLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#426000</item>
+        <item name="android:colorBackgroundFloating">#FDFDF8</item>
+    </style>
 </resources>

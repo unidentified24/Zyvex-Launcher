@@ -1,0 +1,27 @@
+name: Build ZYVEX 0.4.2
+on:
+  push:
+    branches: [build/zyvex-0.4.2]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: gradle :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZYVEX-0.4.2-unsigned
+          path: app/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
