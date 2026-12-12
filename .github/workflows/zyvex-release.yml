@@ -25,3 +25,23 @@ jobs:
           name: ZYVEX-0.4.2-unsigned
           path: app/build/outputs/apk/release/*-unsigned.apk
           if-no-files-found: error
+      - name: Build separately installable release preview
+        run: |
+          sed -i 's/applicationId .com.velixio.zyvex./applicationId "com.velixio.zyvex.preview042"/' app/build.gradle
+          sed -i 's/com.velixio.zyvex.apk/com.velixio.zyvex.preview042.apk/g' app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="ZYVEX"/android:label="ZYVEX Preview"/' app/src/main/AndroidManifest.xml
+          gradle :app:assembleRelease
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/preview.p12" -storepass:env PREVIEW_PASSWORD -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=ZYVEX Preview 0.4.2"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/preview.p12" --ks-pass env:PREVIEW_PASSWORD --out ZYVEX-0.4.2-preview.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/apksigner" verify --verbose ZYVEX-0.4.2-preview.apk
+          "$tools/aapt" dump badging ZYVEX-0.4.2-preview.apk > badging.txt
+          grep "^package: name='com.velixio.zyvex.preview042' versionCode='7' versionName='0.4.2'" badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+          sha256sum ZYVEX-0.4.2-preview.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZYVEX-0.4.2-preview
+          path: ZYVEX-0.4.2-preview.apk
+          if-no-files-found: error
